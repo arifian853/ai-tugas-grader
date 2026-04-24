@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { api, type StudentStatus, type GradeResult, type BatchGradeResult } from "@/lib/api";
+import { api, type StudentStatus, type GradeResult } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,154 +36,24 @@ import {
   XCircle,
   AlertCircle,
   Users,
-  ChevronDown,
-  ChevronUp,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
 } from "lucide-react";
 
-// --- Criteria Score Bar ---
-function CriteriaBar({
-  label,
-  score,
-  max,
-  detail,
-}: {
-  label: string;
-  score: number;
-  max: number;
-  detail: string;
-}) {
-  const pct = max > 0 ? (score / max) * 100 : 0;
-  const color =
-    pct >= 80
-      ? "bg-green-500"
-      : pct >= 60
-        ? "bg-yellow-500"
-        : pct >= 40
-          ? "bg-orange-500"
-          : "bg-red-500";
+// === SORT TYPES ===
+type SortField = "default" | "name" | "status";
+type SortDirection = "asc" | "desc";
 
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-mono uppercase tracking-wider text-muted-foreground">
-          {label}
-        </span>
-        <span className="font-bold">
-          {score}/{max}
-        </span>
-      </div>
-      <div className="h-2 w-full bg-muted brutalist-border overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          className={`h-full ${color}`}
-        />
-      </div>
-      {detail && (
-        <p className="text-xs text-muted-foreground leading-relaxed">{detail}</p>
-      )}
-    </div>
-  );
-}
-
-// --- Verbose Result Card ---
-function VerboseResultCard({
-  result,
-  studentName,
-  taskId,
-}: {
-  result: GradeResult["result"];
-  studentName: string;
-  taskId: string;
-}) {
-  const [showRaw, setShowRaw] = useState(false);
-  const criteria = result.criteria || {};
-  const criteriaEntries = Object.entries(criteria);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      className="brutalist-border-2 border-[#7089A8] p-5 bg-card space-y-4"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            Hasil Grading AI
-          </p>
-          <p className="font-bold text-lg mt-1">
-            {studentName} — {taskId}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-4xl font-bold text-[#435A76]">{result.score}</p>
-          <p className="text-xs font-mono text-muted-foreground">/100</p>
-        </div>
-      </div>
-
-      {/* Criteria Breakdown */}
-      {criteriaEntries.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 brutalist-border p-4 bg-background">
-          {criteriaEntries.map(([key, val]) => (
-            <CriteriaBar
-              key={key}
-              label={key.replace(/_/g, " ")}
-              score={val.score}
-              max={val.max}
-              detail={val.detail}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Feedback */}
-      <div className="brutalist-border p-4 bg-background">
-        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">
-          Feedback
-        </p>
-        <p className="text-sm leading-relaxed">{result.feedback}</p>
-      </div>
-
-      {/* Files */}
-      {result.files_analyzed && result.files_analyzed.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-mono text-muted-foreground">Files:</span>
-          {result.files_analyzed.map((f) => (
-            <Badge key={f} variant="secondary" className="font-mono text-xs">
-              {f}
-            </Badge>
-          ))}
-        </div>
-      )}
-
-      {/* Raw AI Response Toggle */}
-      {result.raw_ai_response && (
-        <div>
-          <button
-            onClick={() => setShowRaw(!showRaw)}
-            className="flex items-center gap-1 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors"
-          >
-            {showRaw ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-            {showRaw ? "Sembunyikan" : "Lihat"} Raw AI Response
-          </button>
-          <AnimatePresence>
-            {showRaw && (
-              <motion.pre
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="mt-2 brutalist-border p-3 bg-muted text-xs font-mono whitespace-pre-wrap overflow-auto max-h-60"
-              >
-                {result.raw_ai_response}
-              </motion.pre>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
-    </motion.div>
-  );
+function getStudentSortStatus(
+  sub: StudentStatus,
+  gradeResults: Map<string, GradeResult["result"]>
+): number {
+  // 0 = graded (highest priority when ascending), 1 = belum digrade (submitted), 2 = tidak ada tugas
+  if (gradeResults.has(sub.student_name_csv)) return 0;
+  if (sub.is_submitted) return 1;
+  return 2;
 }
 
 // === MAIN COMPONENT ===
@@ -215,6 +85,10 @@ export default function GraderTab() {
     total: number;
     name: string;
   } | null>(null);
+
+  // Sorting
+  const [sortField, setSortField] = useState<SortField>("default");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   // Live Terminal Logs
   const [liveLogs, setLiveLogs] = useState<string[]>([]);
@@ -363,6 +237,49 @@ export default function GraderTab() {
 
   const eligibleCount = submissions.filter((s) => s.is_submitted).length;
 
+  // Sorted submissions
+  const sortedSubmissions = sortField === "default"
+    ? submissions // preserve original CSV/Airtable order
+    : [...submissions].sort((a, b) => {
+        if (sortField === "name") {
+          const cmp = a.student_name_csv.localeCompare(b.student_name_csv, "id");
+          return sortDirection === "asc" ? cmp : -cmp;
+        } else {
+          // status sort
+          const statusA = getStudentSortStatus(a, gradeResults);
+          const statusB = getStudentSortStatus(b, gradeResults);
+          if (statusA !== statusB) {
+            return sortDirection === "asc" ? statusA - statusB : statusB - statusA;
+          }
+          // secondary: name asc
+          return a.student_name_csv.localeCompare(b.student_name_csv, "id");
+        }
+      });
+
+  const toggleSort = (field: SortField) => {
+    if (field === "default") {
+      setSortField("default");
+      setSortDirection("asc");
+      return;
+    }
+    if (sortField === field) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  const SortIcon = ({ field }: { field: SortField }) => {
+    if (field === "default") return null;
+    if (sortField !== field) return <ArrowUpDown className="size-3 opacity-40" />;
+    return sortDirection === "asc" ? (
+      <ArrowUp className="size-3" />
+    ) : (
+      <ArrowDown className="size-3" />
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Step A: Select Task */}
@@ -498,6 +415,52 @@ export default function GraderTab() {
               </div>
             ) : (
               <div className="brutalist-border overflow-hidden">
+                {/* Sort Controls */}
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/60 border-b border-border">
+                  <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                  <span className="text-xs font-mono uppercase tracking-widest text-muted-foreground mr-1">Urutkan:</span>
+                  <button
+                    onClick={() => toggleSort("default")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono rounded brutalist-border transition-colors ${
+                      sortField === "default"
+                        ? "bg-[#435A76] text-white border-[#435A76]"
+                        : "bg-background hover:bg-muted"
+                    }`}
+                  >
+                    <RotateCcw className="size-3" />
+                    Default
+                  </button>
+                  <button
+                    onClick={() => toggleSort("name")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono rounded brutalist-border transition-colors ${
+                      sortField === "name"
+                        ? "bg-[#435A76] text-white border-[#435A76]"
+                        : "bg-background hover:bg-muted"
+                    }`}
+                  >
+                    Nama
+                    <SortIcon field="name" />
+                  </button>
+                  <button
+                    onClick={() => toggleSort("status")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono rounded brutalist-border transition-colors ${
+                      sortField === "status"
+                        ? "bg-[#435A76] text-white border-[#435A76]"
+                        : "bg-background hover:bg-muted"
+                    }`}
+                  >
+                    Status
+                    <SortIcon field="status" />
+                  </button>
+                  <span className="text-xs text-muted-foreground ml-2">
+                    {sortField === "default"
+                      ? "Urutan Airtable"
+                      : sortField === "name"
+                        ? sortDirection === "asc" ? "A → Z" : "Z → A"
+                        : sortDirection === "asc" ? "Graded → Belum → Kosong" : "Kosong → Belum → Graded"
+                    }
+                  </span>
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted hover:bg-muted">
@@ -516,14 +479,26 @@ export default function GraderTab() {
                           }}
                         />
                       </TableHead>
-                      <TableHead className="font-mono text-xs uppercase tracking-widest">
-                        Nama Murid
+                      <TableHead
+                        className="font-mono text-xs uppercase tracking-widest cursor-pointer select-none hover:text-foreground transition-colors"
+                        onClick={() => toggleSort("name")}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          Nama Murid
+                          <SortIcon field="name" />
+                        </span>
                       </TableHead>
                       <TableHead className="font-mono text-xs uppercase tracking-widest">
                         GitHub
                       </TableHead>
-                      <TableHead className="font-mono text-xs uppercase tracking-widest text-center">
-                        HTML
+                      <TableHead
+                        className="font-mono text-xs uppercase tracking-widest text-center cursor-pointer select-none hover:text-foreground transition-colors"
+                        onClick={() => toggleSort("status")}
+                      >
+                        <span className="inline-flex items-center gap-1 justify-center">
+                          Status
+                          <SortIcon field="status" />
+                        </span>
                       </TableHead>
                       <TableHead className="font-mono text-xs uppercase tracking-widest text-right">
                         Aksi
@@ -531,7 +506,7 @@ export default function GraderTab() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {submissions.map((sub) => {
+                    {sortedSubmissions.map((sub) => {
                       const isChecked = checkedStudents.has(sub.student_name_csv);
                       const hasResult = gradeResults.has(sub.student_name_csv);
                       return (
@@ -581,13 +556,21 @@ export default function GraderTab() {
                             )}
                           </TableCell>
                           <TableCell className="text-center">
-                            {sub.has_html ? (
+                            {gradeResults.has(sub.student_name_csv) ? (
                               <Badge
                                 variant="outline"
                                 className="bg-green-50 text-green-700 border-green-300 gap-1"
                               >
                                 <CheckCircle className="size-3" />
-                                Ada
+                                Sudah Digrade
+                              </Badge>
+                            ) : sub.is_submitted ? (
+                              <Badge
+                                variant="outline"
+                                className="bg-yellow-50 text-yellow-700 border-yellow-400 gap-1"
+                              >
+                                <AlertCircle className="size-3" />
+                                Belum Digrade
                               </Badge>
                             ) : (
                               <Badge
@@ -595,7 +578,7 @@ export default function GraderTab() {
                                 className="bg-red-50 text-red-600 border-red-300 gap-1"
                               >
                                 <XCircle className="size-3" />
-                                Tidak
+                                Tidak Ada Tugas
                               </Badge>
                             )}
                           </TableCell>
@@ -645,18 +628,6 @@ export default function GraderTab() {
             )}
           </motion.div>
         )}
-      </AnimatePresence>
-
-      {/* Grade Results (verbose) */}
-      <AnimatePresence>
-        {Array.from(gradeResults.entries()).map(([name, result]) => (
-          <VerboseResultCard
-            key={name}
-            result={result}
-            studentName={name}
-            taskId={selectedTask}
-          />
-        ))}
       </AnimatePresence>
 
       {/* Grade Errors */}

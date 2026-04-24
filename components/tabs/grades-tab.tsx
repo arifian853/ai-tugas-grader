@@ -51,9 +51,21 @@ export default function GradesTab() {
   };
 
   useEffect(() => {
-    api
-      .getGrades()
-      .then(setGrades)
+    // Fetch both students (for canonical CSV/Airtable order) and grades
+    Promise.all([api.getStudents(), api.getGrades()])
+      .then(([students, gradesData]) => {
+        // Build order map from students list (preserves name.csv / Airtable order)
+        const orderMap = new Map<string, number>();
+        students.forEach((s, idx) => orderMap.set(s.nama, idx));
+
+        // Sort grades to match the canonical student order
+        const sorted = [...gradesData].sort((a, b) => {
+          const idxA = orderMap.get(a.nama) ?? Number.MAX_SAFE_INTEGER;
+          const idxB = orderMap.get(b.nama) ?? Number.MAX_SAFE_INTEGER;
+          return idxA - idxB;
+        });
+        setGrades(sorted);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);

@@ -10,17 +10,22 @@ export interface Student {
   nama: string;
 }
 
+export interface GradeRecordTask {
+  score: number;
+  feedback: string;
+  github_url?: string;
+  files_analyzed?: string[];
+  criteria?: Record<string, {
+    score: number;
+    max: number;
+    detail: string;
+  }>;
+  raw_ai_response?: string;
+}
+
 export interface GradeRecord {
   nama: string;
-  tasks: Record<
-    string,
-    {
-      score: number;
-      feedback: string;
-      github_url?: string;
-      files_analyzed?: string[];
-    }
-  >;
+  tasks: Record<string, GradeRecordTask>;
 }
 
 export interface StudentStatus {
@@ -131,7 +136,7 @@ export const api = {
         }
       };
 
-      eventSource.onerror = (err) => {
+      eventSource.onerror = () => {
         eventSource.close();
         resolve(); // Normal close triggers onerror sometimes in browsers if not handled nicely by backend
       };

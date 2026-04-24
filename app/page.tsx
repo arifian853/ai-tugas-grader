@@ -6,11 +6,13 @@ import DashboardTab from "@/components/tabs/dashboard-tab";
 import StudentsTab from "@/components/tabs/students-tab";
 import GradesTab from "@/components/tabs/grades-tab";
 import GraderTab from "@/components/tabs/grader-tab";
+import GradeReportTab from "@/components/tabs/grade-report-tab";
 import {
   LayoutDashboard,
   Users,
   TableProperties,
   Sparkles,
+  FileText,
   Zap,
 } from "lucide-react";
 
@@ -35,6 +37,11 @@ const TABS = [
     label: "AI Grader",
     icon: Sparkles,
   },
+  {
+    id: "grade-report",
+    label: "Grade Report",
+    icon: FileText,
+  },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -49,6 +56,8 @@ function TabContent({ tabId }: { tabId: TabId }) {
       return <GradesTab />;
     case "grader":
       return <GraderTab />;
+    case "grade-report":
+      return <GradeReportTab />;
   }
 }
 
@@ -57,6 +66,7 @@ const TAB_TITLES: Record<TabId, string> = {
   students: "Data Murid",
   grades: "Nilai Keseluruhan",
   grader: "Deteksi Tugas & AI Grader",
+  "grade-report": "Grade Report",
 };
 
 export default function Home() {
