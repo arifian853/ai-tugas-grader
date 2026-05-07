@@ -63,6 +63,13 @@ export interface BatchGradeResult {
   result: GradeResult["result"] | null;
 }
 
+export interface EngineSettings {
+  engine: string;
+  groq_keys: string[];
+  ollama_url: string;
+  ollama_model: string;
+}
+
 async function fetchAPI<T>(
   endpoint: string,
   options?: RequestInit
@@ -78,6 +85,15 @@ async function fetchAPI<T>(
 export const api = {
   // TAB 1: Dashboard
   getDashboardStats: () => fetchAPI<DashboardStats>("/dashboard-stats"),
+  
+  // ENGINE SETTINGS
+  getEngineSettings: () => fetchAPI<EngineSettings>("/engine-settings"),
+  updateEngineSettings: (data: EngineSettings) => 
+    fetchAPI<{message: string}>("/engine-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
 
   // TAB 2: Students
   uploadStudents: (file: File) => {
@@ -101,23 +117,26 @@ export const api = {
     fetchAPI<GradeResult>(`/grade-student/${taskId}/${studentName}`, {
       method: "POST",
     }),
-  gradeBatch: (taskId: string, studentNames: string[]) =>
+  gradeBatch: (taskId: string, studentNames: string[], forceExt?: string) =>
     fetchAPI<{ batch_results: BatchGradeResult[] }>("/grade-batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ task_id: taskId, student_names: studentNames }),
+      body: JSON.stringify({ task_id: taskId, student_names: studentNames, force_ext: forceExt }),
     }),
   gradeStudentStream: (
     taskId: string,
     studentName: string,
     onLog: (msg: string) => void,
     onResult: (result: GradeResult["result"]) => void,
-    onError: (err: string) => void
+    onError: (err: string) => void,
+    forceExt?: string
   ) => {
     return new Promise<void>((resolve, reject) => {
-      const eventSource = new EventSource(
-        `${API_BASE}/grade-student-stream/${taskId}/${encodeURIComponent(studentName)}`
-      );
+      let url = `${API_BASE}/grade-student-stream/${taskId}/${encodeURIComponent(studentName)}`;
+      if (forceExt) {
+        url += `?force_ext=${forceExt}`;
+      }
+      const eventSource = new EventSource(url);
 
       eventSource.onmessage = (event) => {
         try {

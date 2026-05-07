@@ -14,7 +14,9 @@ import {
   Sparkles,
   FileText,
   Zap,
+  Settings,
 } from "lucide-react";
+import { EngineSettingsDialog } from "@/components/engine-settings";
 
 const TABS = [
   {
@@ -71,6 +73,7 @@ const TAB_TITLES: Record<TabId, string> = {
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  const [showSettings, setShowSettings] = useState(false);
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen">
@@ -130,11 +133,20 @@ export default function Home() {
       {/* Main Content */}
       <main className="flex-1 min-w-0">
         {/* Top Bar */}
-        <header className="border-b border-border px-6 py-4 bg-background sticky top-0 z-20">
+        <header className="border-b border-border px-6 py-4 bg-background sticky top-0 z-20 flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-tight">
             {TAB_TITLES[activeTab]}
           </h2>
+          <button 
+            onClick={() => setShowSettings(true)}
+            className="flex items-center gap-2 px-3 py-1.5 text-xs font-mono font-medium tracking-widest uppercase border border-border bg-muted/30 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors brutalist-border"
+          >
+            <Settings className="size-3" />
+            Engine Settings
+          </button>
         </header>
+
+        <EngineSettingsDialog open={showSettings} onOpenChange={setShowSettings} />
 
         {/* Content */}
         <div className="p-6">

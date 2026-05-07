@@ -60,6 +60,7 @@ function getStudentSortStatus(
 export default function GraderTab() {
   const [tasks, setTasks] = useState<string[]>([]);
   const [selectedTask, setSelectedTask] = useState<string>("");
+  const [forceExt, setForceExt] = useState<string>("");
   const [submissions, setSubmissions] = useState<StudentStatus[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
   const [loadingSubs, setLoadingSubs] = useState(false);
@@ -181,7 +182,8 @@ export default function GraderTab() {
         },
         (err) => {
           throw new Error(err);
-        }
+        },
+        forceExt === "none" ? undefined : forceExt || undefined
       );
     } catch (e) {
       setGradeErrors((prev) =>
@@ -221,7 +223,8 @@ export default function GraderTab() {
           },
           (err) => {
             throw new Error(err);
-          }
+          },
+          forceExt === "none" ? undefined : forceExt || undefined
         );
       } catch (e) {
         setGradeErrors((prev) =>
@@ -316,6 +319,30 @@ export default function GraderTab() {
             </SelectContent>
           </Select>
         )}
+        
+        {/* Step A.2: Manual Override */}
+        <div className="flex items-center gap-2 mt-4 mb-3">
+          <FolderSearch className="size-4 text-muted-foreground" />
+          <span className="text-sm font-mono uppercase tracking-widest text-muted-foreground">
+            Manual Override (Opsional)
+          </span>
+        </div>
+        <Select value={forceExt} onValueChange={setForceExt}>
+          <SelectTrigger className="w-64 brutalist-border font-mono">
+            <SelectValue placeholder="Auto Deteksi (Bawaan)" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none" className="font-mono">
+              Auto Deteksi (Bawaan)
+            </SelectItem>
+            <SelectItem value="py" className="font-mono">
+              Hanya File .py
+            </SelectItem>
+            <SelectItem value="ipynb" className="font-mono">
+              Hanya File .ipynb
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </motion.div>
 
       {/* Batch Controls */}
