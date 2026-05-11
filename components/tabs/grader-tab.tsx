@@ -144,7 +144,7 @@ export default function GraderTab() {
       if (next.has(name)) {
         next.delete(name);
       } else {
-        if (next.size >= 5) return prev; // max 5
+        if (next.size >= 20) return prev; // max 20
         next.add(name);
       }
       return next;
@@ -154,9 +154,9 @@ export default function GraderTab() {
   // Select all eligible (max 5)
   const selectAllEligible = () => {
     const eligible = submissions
-      .filter((s) => s.is_submitted)
+      .filter((s) => s.is_submitted && !gradeResults.has(s.student_name_csv))
       .map((s) => s.student_name_csv)
-      .slice(0, 5);
+      .slice(0, 20);
     setCheckedStudents(new Set(eligible));
   };
 
@@ -362,7 +362,7 @@ export default function GraderTab() {
               variant="outline"
               className={`font-mono ${checkedStudents.size > 0 ? "bg-[#7089A8]/10 text-[#435A76] border-[#7089A8]" : ""}`}
             >
-              {checkedStudents.size}/5 dipilih
+              {checkedStudents.size}/20 dipilih
             </Badge>
             <Button
               variant="outline"
@@ -370,7 +370,7 @@ export default function GraderTab() {
               onClick={selectAllEligible}
               className="brutalist-border font-mono text-xs"
             >
-              Pilih 5 Pertama
+              Pilih Semua (Maks 20)
             </Button>
             <Button
               variant="outline"
@@ -498,7 +498,7 @@ export default function GraderTab() {
                           checked={
                             checkedStudents.size > 0 &&
                             checkedStudents.size ===
-                            Math.min(eligibleCount, 5)
+                            Math.min(eligibleCount, 20)
                           }
                           onChange={(e) => {
                             if (e.target.checked) selectAllEligible();
@@ -547,7 +547,7 @@ export default function GraderTab() {
                                 type="checkbox"
                                 className="accent-[#7089A8]"
                                 checked={isChecked}
-                                disabled={!isChecked && checkedStudents.size >= 5}
+                                disabled={!isChecked && checkedStudents.size >= 20}
                                 onChange={() => toggleCheck(sub.student_name_csv)}
                               />
                             )}
